@@ -976,7 +976,11 @@ class ScanningViewController: UIViewController, ARSessionDelegate, GLKViewDelega
                ?? CompositionGraph.shared.loadAll().first?.roomId
                ?? otherRooms.last?.id)
             : nil
-        let willPresentComposer = anchorId != nil
+        // 02/12/2026: compositore sul telefono disattivato: la composizione si fa dal computer.
+        // anchorId resta calcolato solo per il log; il percorso è sempre quello della singola stanza.
+        let willPresentComposer = false
+        let altreStanze = !otherRooms.isEmpty
+        if anchorId != nil { NSLog("[HUB_DIAG] ScanningVC: compositore disattivato, anchor ignorato") }
 
         // Se non c'è Composer: prepara export singola dalla geometria live
         let singleExportData: RoomExportData?
@@ -1039,20 +1043,23 @@ class ScanningViewController: UIViewController, ARSessionDelegate, GLKViewDelega
                         result["glbPath"]       = glbPath ?? ""
                         DispatchQueue.main.async {
                             self.onScanFinished?(result)
-                            self.showContinueScanDialog { }
+                            self.showContinueScanDialog(altreStanze: altreStanze) { }
                         }
                     }
                 } else {
                     self.onScanFinished?(result)
-                    self.showContinueScanDialog { }
+                    self.showContinueScanDialog(altreStanze: altreStanze) { }
                 }
             }
         }
     }
 
-    private func showContinueScanDialog(onFinish: @escaping () -> Void) {
-        let alert = UIAlertController(title: "Scan completata",
-                                      message: "Vuoi scansionare un altro ambiente?",
+    private func showContinueScanDialog(altreStanze: Bool = false, onFinish: @escaping () -> Void) {
+        let messaggio = altreStanze
+            ? "Stanza salvata. Le stanze di questo rilievo si compongono dal computer: apri HubAgency dal desktop, nella pagina Planimetrie, per terminare la configurazione della pianta.\n\nVuoi scansionare un altro ambiente?"
+            : "Vuoi scansionare un altro ambiente?"
+        let alert = UIAlertController(title: altreStanze ? "Stanza salvata" : "Scan completata",
+                                      message: messaggio,
                                       preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Sì", style: .default) { [weak self] _ in
             onFinish()

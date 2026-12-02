@@ -1800,53 +1800,15 @@ class ScanningActivity : Activity(), GLSurfaceView.Renderer {
             if (cb != null) { cb(result); onScanResult = null }
             else pendingResult = result
 
-            // Apri sempre il Composer dopo il salvataggio.
-            // Se c'è un collegamento bilaterale → modalità composizione (controlli posizionamento).
-            // Altrimenti → modalità preview (solo visualizzazione planimetria stanza).
-            // Il dialog "Vuoi scansionare un altro ambiente?" viene mostrato dal Composer dopo
-            // la conferma, non qui — per evitare che l'utente lo accetti prima di aver
-            // posizionato/confermato il Composer.
-            val composerRoomId = pendingComposerRoomId
+            // 02/12/2026: il compositore sul telefono è stato tolto. La composizione delle stanze
+            // si fa dal computer (editor della Casa 3D). Qui: evento con il risultato della stanza
+            // e dialogo di fine stanza, come per la prima scansione. Il rilevamento non cambia.
             pendingComposerRoomId = null
-            Log.d("HUB_DIAG", "doStopScan: savedRecord=${savedRecord?.id} composerRoomId=$composerRoomId pendingLinks=${pendingLinkUpdates.size}")
-
-            if (savedRecord != null) {
-                // Cerca un room "ancora" su cui agganciare la nuova stanza nel Composer.
-                // Priorità: (1) room LINKED esplicito, (2) qualsiasi room già nel grafo,
-                // (3) qualsiasi altra stanza salvata (root del grafo).
-                val otherRooms = RoomHistoryManager.loadAll(this).filter { it.id != savedRecord.id }
-                val anchorRoomId = composerRoomId
-                    ?: CompositionGraph.loadAll(this).firstOrNull()?.roomId
-                    ?: otherRooms.lastOrNull()?.id
-
-                if (anchorRoomId != null) {
-                    Log.d("HUB_DIAG", "→ Composer COMPOSE anchor=$anchorRoomId new=${savedRecord.id} linked=${composerRoomId != null}")
-                    val next = Intent(this, RoomComposerActivity::class.java).apply {
-                        putExtra("parentRoomId", anchorRoomId)
-                        putExtra("newRoomId",    savedRecord.id)
-                        if (composerRoomId != null) {
-                            putExtra("linkKind",            pendingComposerLinkKind)
-                            putExtra("linkWidth",           pendingComposerLinkWidth)
-                            putExtra("linkParentOpeningId", pendingComposerParentOpeningId)
-                            putExtra("linkNewOpeningId",    pendingComposerNewOpeningId)
-                        }
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    // Composer seguirà: NON invocare onScanComplete qui.
-                    // Sarà confirmSave() a farlo con il risultato combined.
-                    startActivity(next)
-                    setResult(RESULT_OK); finish()
-                } else {
-                    // Prima scan in assoluto: nessuna stanza precedente, niente da comporre
-                    Log.d("HUB_DIAG", "→ prima scan, showContinueScanDialog diretta")
-                    onScanComplete?.invoke(result)
-                    showContinueScanDialog { setResult(RESULT_OK); finish() }
-                }
-            } else {
-                Log.d("HUB_DIAG", "→ savedRecord null, showContinueScanDialog diretta")
-                onScanComplete?.invoke(result)
-                showContinueScanDialog { setResult(RESULT_OK); finish() }
-            }
+            val altreStanze = savedRecord != null &&
+                RoomHistoryManager.loadAll(this).any { it.id != savedRecord.id }
+            Log.d("HUB_DIAG", "doStopScan: savedRecord=${savedRecord?.id} altreStanze=$altreStanze (compositore disattivato)")
+            onScanComplete?.invoke(result)
+            showContinueScanDialog(altreStanze) { setResult(RESULT_OK); finish() }
         }
     }
 
@@ -1927,10 +1889,13 @@ class ScanningActivity : Activity(), GLSurfaceView.Renderer {
     }
 
     /** "Vuoi scansionare un altro ambiente?" — sì/no, riavvio semplice. */
-    private fun showContinueScanDialog(onFinish: () -> Unit) {
+    private fun showContinueScanDialog(altreStanze: Boolean = false, onFinish: () -> Unit) {
+        val messaggio = if (altreStanze)
+            "Stanza salvata. Le stanze di questo rilievo si compongono dal computer: apri HubAgency dal desktop, nella pagina Planimetrie, per terminare la configurazione della pianta.\n\nVuoi scansionare un altro ambiente?"
+        else "Vuoi scansionare un altro ambiente?"
         AlertDialog.Builder(this)
-            .setTitle("Scan completata")
-            .setMessage("Vuoi scansionare un altro ambiente?")
+            .setTitle(if (altreStanze) "Stanza salvata" else "Scan completata")
+            .setMessage(messaggio)
             .setPositiveButton("Sì") { _, _ ->
                 val next = Intent(this, ScanningActivity::class.java).apply {
                     putExtra("enableDepth", intent.getBooleanExtra("enableDepth", true))
