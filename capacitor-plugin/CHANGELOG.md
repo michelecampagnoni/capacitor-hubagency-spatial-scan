@@ -1,5 +1,30 @@
 # Changelog — capacitor-hubagency-spatial-scan
 
+## [1.27.5] — 2026-12-02
+
+### Changed
+- **Compositore su telefono disattivato (Android + iOS):** dopo il salvataggio di una stanza non si apre più
+  `RoomComposerActivity` / `RoomComposerViewController`. Ogni stanza segue il percorso della singola stanza
+  (`onScanComplete` + dialogo di fine stanza). Se esistono altre stanze salvate, il dialogo dice che la
+  composizione si fa dal computer (HubAgency desktop › Planimetrie). Il rilevamento e gli export della singola
+  stanza sono invariati. Recap: `recap/recap_2026-12-02_v1.27.5-senza-compositore.md`. Ritorno: pin `#v1.27.4`.
+
+## [1.27.4] — 2026-09-30
+### Fixed
+- Android ≤ 14: `removeFirst/removeLast` sostituiti con `removeAt` (crash nel BFS del Composer).
+
+## [1.27.3] — 2026-05-08
+### Fixed
+- `package.json` radice con `ios/` nei file pubblicati; versione allineata.
+
+## [1.27.2] — 2026-05-08
+### Fixed
+- iOS SPM: `Package.swift` e `ios/Plugin/` alla radice del repository.
+
+## [1.27.1] — 2026-05-08
+### Fixed
+- Tutte le correzioni 1.27 applicate anche in `android/` alla radice (sorgente pubblicato su npm).
+
 ## [1.27.0] — 2026-05-08
 
 ### Fixed
